@@ -15,14 +15,14 @@ scalacOptions ++= Seq(
 )
 
 libraryDependencies ++= Seq(
-  "org.scalatest" %% "scalatest" % "3.2.19" % "test",
-  "org.scala-lang.modules" %% "scala-parallel-collections" % "1.0.4",
+  "org.scalatest" %% "scalatest" % "3.2.20" % "test",
+  "org.scala-lang.modules" %% "scala-parallel-collections" % "1.3.0",
   "org.scalanlp" %% "breeze" % "2.1.0",
   "org.scalanlp" %% "breeze-viz" % "2.1.0"
 )
 
-scalaVersion := "3.3.7"
+scalaVersion := "3.3.9"
 
-crossScalaVersions := Seq("2.13.18", "3.3.7")
+crossScalaVersions := Seq("2.13.18", "3.3.9")
 
 // eof

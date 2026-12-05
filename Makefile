@@ -1,6 +1,6 @@
 # Makefile
 
-SCALA_VERSION=3.3.7
+SCALA_VERSION=3.3.9
 
 FORCE:
 	sbt test package
@@ -14,8 +14,10 @@ api:
 	cp -r target/scala-$(SCALA_VERSION)/api/* docs/
 	git add docs/*
 
+# mdoc needs Java 11+ (flexmark), so run it with JDK 17
+.PHONY: mdoc
 mdoc:
-	sbt mdoc
+	JAVA_HOME=$$(cs java-home --jvm temurin:17) sbt mdoc
 	git add docs/*.md
 
 format:
