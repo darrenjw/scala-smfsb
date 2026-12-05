@@ -9,8 +9,6 @@ Mainly types and type classes used throughout the package
 
 // package smfsb
 
-import collection.GenSeq
-import scala.collection.parallel.immutable.ParSeq
 import scala.collection.parallel.CollectionConverters._
 
 /** Object containing basic types used throughout the library.
@@ -51,6 +49,7 @@ package object smfsb {
     def toDvd(value: T): DenseVector[Double]
   }
 
+  // TODO: (2.0) restrict to types with a CsvRow instance, rather than every T
   /** Syntax for `CsvRow`
     */
   implicit class CsvRowSyntax[T](value: T) {
@@ -104,6 +103,7 @@ package object smfsb {
       h: (S, Time) => HazardVec
   ) extends Spn[S]
 
+  // TODO: (2.0) remove - unused
   /** Case class for SPNs that include an initial marking
     */
   case class MarkedSpn[S: State](
@@ -114,6 +114,7 @@ package object smfsb {
       h: (S, Time) => HazardVec
   ) extends Spn[S]
 
+  // TODO: (2.0) remove DataSet and its instances - unused
   /** Data set type class, for ABC methods
     */
   trait DataSet[D] {}
@@ -229,8 +230,7 @@ package object smfsb {
     }
   }
 
-  import collection.GenSeq
-
+  // TODO: (2.0) make this a plain object
   case object PMatrix {
 
     /** Constructor for `PMatrix` objects. Used for initialising 2d spatial

@@ -1,2 +1,14 @@
 *.class
 *.log
+*~
+._*
+target/
+.bsp/
+.bloop/
+.metals/
+.ensime
+project/metals.sbt
+project/project/
+TsPlot.png
+TsPlot1d.png
+McmcPlot.png

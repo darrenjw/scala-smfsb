@@ -11,7 +11,6 @@ package smfsb
   */
 object Abc {
 
-  // import scala.collection.GenSeq
   import scala.collection.parallel.immutable.ParSeq
   import scala.collection.parallel.CollectionConverters._
 
@@ -37,7 +36,7 @@ object Abc {
     *   distances from a target data set
     */
   def run[P, D](n: Int, rprior: => P, dist: P => D): ParSeq[(P, D)] = {
-    (1 to n).par.map(i => {
+    (1 to n).par.map(_ => {
       val p = rprior
       (p, dist(p))
     })
@@ -51,7 +50,7 @@ object Abc {
       rdist: P => Double,
       rperturb: P => P,
       dperturb: (P, P) => LogLik,
-      factor: Int = 10
+      factor: Int
   ): (ParSeq[P], ParSeq[LogLik]) = {
     val n = priorSample.length
     val mx = priorLW reduce (math.max(_, _))
@@ -62,7 +61,7 @@ object Abc {
     val prop = prior map (rperturb)
     val dist = prop map (rdist)
     val qCut = percentile(dist.seq, 1.0 / factor)
-    val newP = ((prop zip dist) filter (_._2 < qCut)) map (_._1)
+    val newP = ((prop zip dist) filter (_._2 <= qCut)) map (_._1)
     val priorTup = priorSample zip priorLW
     val lw = newP map (th => {
       val terms = priorTup map { case (p, w) => w + dperturb(th, p) }
@@ -122,7 +121,7 @@ object Abc {
       verb: Boolean = false
   ): ParSeq[P] = {
     val priorLW = collection.immutable.Vector.fill(N)(math.log(1.0 / N)).par
-    val priorSample = priorLW map (w => rprior)
+    val priorSample = priorLW map (_ => rprior)
     @annotation.tailrec
     def go(samp: ParSeq[P], lw: ParSeq[LogLik], n: Int): ParSeq[P] = {
       if (verb) println(n)

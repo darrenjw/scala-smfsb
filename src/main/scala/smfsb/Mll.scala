@@ -7,8 +7,6 @@ Particle filter for marginal log-likelihood estimation
 
 package smfsb
 
-import annotation.tailrec
-
 /** Functions associated with particle filtering of Markov process models
   * against time series data and the computation of marginal model likelihoods.
   */
@@ -16,8 +14,6 @@ object Mll {
 
   import breeze.linalg.DenseVector
   import breeze.stats.distributions.Multinomial
-  import spire.math._
-  import spire.implicits._
 
   import breeze.stats.distributions.Rand.VariableSeed.randBasis
 
@@ -41,12 +37,17 @@ object Mll {
     val xp = x map (stepFun(_, t0, t1 - t0))
     val lw = xp map (dataLik(_, o))
     val max = lw reduce (math.max(_, _))
-    val rw = lw map (lwi => math.exp(lwi - max))
-    val srw = rw.sum
-    val l = rw.length
-    val rows = sample(l, DenseVector(rw.toArray))
-    val rx = rows map { xp(_) } // TODO: replace with flatMap
-    (max + math.log(srw / l), rx)
+    // all particles inconsistent with the data: likelihood estimate is zero
+    if (max.isNaN || max == Double.NegativeInfinity)
+      (Double.NegativeInfinity, xp)
+    else {
+      val rw = lw map (lwi => math.exp(lwi - max))
+      val srw = rw.sum
+      val l = rw.length
+      val rows = sample(l, DenseVector(rw.toArray))
+      val rx = rows map { xp(_) } // TODO: replace with flatMap
+      (max + math.log(srw / l), rx)
+    }
   }
 
   /** A simple bootstrap particle filter with multinomial resampling. Note that
@@ -71,6 +72,7 @@ object Mll {
     *   point, and the third is a sample from the posterior distribution of the
     *   final time point.
     */
+  // TODO: (2.0) drop the unused State bound (here and on pfMll)
   def bpf[S: State, O](
       x0: Vector[S],
       t0: Time,

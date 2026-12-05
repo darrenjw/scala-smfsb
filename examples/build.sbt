@@ -15,11 +15,7 @@ libraryDependencies ++= Seq(
   "com.github.darrenjw" %% "scala-smfsb" % "1.2-SNAPSHOT"
 )
 
-resolvers ++= Seq(
-  "Sonatype Snapshots" at
-    "https://oss.sonatype.org/content/repositories/snapshots/",
-  "Sonatype Releases" at
-    "https://oss.sonatype.org/content/repositories/releases/"
-)
+resolvers += "Sonatype Central Snapshots" at
+  "https://central.sonatype.com/repository/maven-snapshots/"
 
 scalaVersion := "3.3.4"

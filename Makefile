@@ -1,6 +1,6 @@
 # Makefile
 
-SCALA_VERSION=3.3.4
+SCALA_VERSION=3.3.7
 
 FORCE:
 	sbt test package
@@ -20,6 +20,11 @@ mdoc:
 
 format:
 	scalafmt
+
+# stage signed artifacts for all Scala versions and upload to the Central Portal
+# (release is then completed manually in the portal UI; use sonaRelease to publish automatically)
+release:
+	sbt clean +publishSigned sonaUpload
 
 todo:
 	grep "TODO:" src/main/scala/smfsb/*.scala

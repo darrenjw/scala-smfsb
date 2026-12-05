@@ -87,7 +87,6 @@ object Mcmc {
 
   import breeze.linalg._
   import breeze.numerics._
-  import scala.collection.GenSeq
 
   /** Utility function to convert a *finite* `Stream` (or other collection) to a
     * Breeze `DenseMatrix[Double]`.
@@ -147,7 +146,7 @@ object Mcmc {
       lm: Int = 50
   ): Unit = {
     import breeze.plot._
-    import breeze.stats.{hist => stHist, _}
+    import breeze.stats.{hist => _, _}
     val n = m.rows
     val v = m.cols
     println("" + n + " iterates and " + v + " variables")

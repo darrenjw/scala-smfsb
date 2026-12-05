@@ -22,6 +22,57 @@ class MyTestSuite extends AnyFunSuite {
     assert(1 + 2 === 3)
   }
 
+  test("Sim.ts grid has the right length without drift") {
+    val step = (x: DoubleState, t: Time, dt: Time) => x
+    for ((tt, dt) <- List((1.0, 0.1), (10.0, 0.1), (100.0, 0.1), (3.0, 0.3))) {
+      val ts = Sim.ts(DenseVector(1.0), 0.0, tt, dt, step)
+      assert(ts.length === math.round(tt / dt).toInt + 1)
+      assert(math.abs(ts.last._1 - tt) < 1e-8)
+    }
+    val ts = Sim.ts(DenseVector(1.0), 0.0, 1.05, 0.1, step)
+    assert(ts.length === 12)
+  }
+
+  test("Sim.times with an empty time list") {
+    val step = (x: DoubleState, t: Time, dt: Time) => x
+    assert(Sim.times(DenseVector(1.0), 0.0, Nil, step) === Nil)
+  }
+
+  test("spatial Euler takes the right number of sub-steps") {
+    val model = SpnModels.id[DoubleState](DenseVector(0.0, 1.0))
+    val step = Spatial.euler1d(model, DenseVector(0.0), 0.01)
+    val x1 = step(Vector(DenseVector(1.0)), 0.0, 0.1)
+    assert(math.abs(x1(0)(0) - math.pow(0.99, 10)) < 1e-12)
+    val x2 = step(Vector(DenseVector(1.0)), 0.0, 0.015)
+    assert(math.abs(x2(0)(0) - 0.99 * 0.995) < 1e-12)
+  }
+
+  test("bpf returns -Inf when all particles are inconsistent with the data") {
+    val step = (x: DoubleState, t: Time, dt: Time) => x
+    val (ll, _, _) = Mll.bpf(
+      Vector.fill(10)(DenseVector(1.0)),
+      0.0,
+      List((1.0, 0.0), (2.0, 0.0)),
+      (s: DoubleState, o: Double) => Double.NegativeInfinity,
+      step
+    )
+    assert(ll === Double.NegativeInfinity)
+  }
+
+  test("ABC-SMC copes with tied distances") {
+    import breeze.stats.distributions.Uniform
+    val out = Abc.smc[Double](
+      100,
+      Uniform(0.0, 1.0).draw(),
+      (p: Double) => 0.0,
+      (p: Double) => 0.0,
+      (p: Double) => p,
+      (n: Double, o: Double) => if (n == o) 0.0 else Double.NegativeInfinity,
+      steps = 2
+    )
+    assert(out.length === 100)
+  }
+
   test("create and step LV model") {
     val model = SpnModels.lv[IntState]()
     val step = Step.gillespie(model)
@@ -264,7 +315,7 @@ class MyTestSuite extends AnyFunSuite {
     val xx0 = xx00.updated(N / 2, x0)
     val output = Sim.ts(xx0, 0.0, T, 0.2, step)
     // Spatial.plotTs1d(output)
-    assert(output.length === (T / 0.2).toInt + 2)
+    assert(output.length === math.round(T / 0.2).toInt + 1)
     assert(output(0)._2.length === N)
   }
 
@@ -352,7 +403,7 @@ class MyTestSuite extends AnyFunSuite {
     val xx0 = xx00.updated(N / 2, x0)
     val output = Sim.ts(xx0, 0.0, T, 0.2, step)
     // Spatial.plotTs1d(output)
-    assert(output.length === (T / 0.2).toInt + 2)
+    assert(output.length === math.round(T / 0.2).toInt + 1)
     assert(output(0)._2.length === N)
   }
 
@@ -367,7 +418,7 @@ class MyTestSuite extends AnyFunSuite {
     val xx0 = xx00.updated(N / 2, x0)
     val output = Sim.ts(xx0, 0.0, T, 0.2, step)
     // Spatial.plotTs1d(output)
-    assert(output.length === (T / 0.2).toInt + 2)
+    assert(output.length === math.round(T / 0.2).toInt + 1)
     assert(output(0)._2.length === N)
   }
 

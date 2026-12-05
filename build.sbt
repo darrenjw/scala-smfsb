@@ -1,6 +1,7 @@
 name := "scala-smfsb"
 organization := "com.github.darrenjw"
 version := "1.2-SNAPSHOT"
+ThisBuild / versionScheme := Some("early-semver")
 
 mdocIn := file("mdoc/")
 mdocOut := file("docs/")
@@ -19,9 +20,6 @@ libraryDependencies ++= Seq(
   "org.scalanlp" %% "breeze" % "2.1.0",
   "org.scalanlp" %% "breeze-viz" % "2.1.0"
 )
-
-resolvers +=
-  "Sonatype OSS Snapshots" at "https://oss.sonatype.org/content/repositories/snapshots"
 
 scalaVersion := "3.3.7"
 

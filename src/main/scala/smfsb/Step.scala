@@ -86,7 +86,6 @@ object Step {
       dt: Double = 0.01
   ): (IntState, Time, Time) => IntState = {
     val Sto = (n.post - n.pre).t
-    val v = Sto.cols
     (x, t0, deltat) => {
       @tailrec
       def go(x: IntState, t0: Time, deltat: Time): IntState = {
@@ -124,7 +123,6 @@ object Step {
   ): (DoubleState, Time, Time) => DoubleState = {
     val Sto = ((n.post - n.pre) map { _ * 1.0 }).t
     val v = Sto.cols
-    val sdt = Math.sqrt(dt)
     (x, t0, deltat) => {
       @tailrec
       def go(x: DoubleState, t0: Time, deltat: Time): DoubleState = {
@@ -165,14 +163,12 @@ object Step {
       dt: Double = 0.01
   ): (DoubleState, Time, Time) => DoubleState = {
     val Sto = ((n.post - n.pre) map { _ * 1.0 }).t
-    val v = Sto.cols
     (x, t0, deltat) => {
       @tailrec
       def go(x: DoubleState, t0: Time, deltat: Time): DoubleState = {
         if (deltat <= 0.0) x
         else {
           val adt = if (dt > deltat) deltat else dt
-          val sdt = Math.sqrt(adt)
           val h = n.h(x, t0)
           val dx = Sto * (h * adt)
           val nx = x + dx.toDenseVector

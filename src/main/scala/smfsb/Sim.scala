@@ -38,22 +38,17 @@ object Sim {
       dt: Time = 0.1,
       stepFun: (S, Time, Time) => S
   ): Ts[S] = {
+    // compute the grid by multiplication to avoid accumulating rounding error
+    val n = math.max(0, math.ceil((tt - t0) / dt - 1.0e-8).toInt)
     @tailrec
-    def go(
-        list: Ts[S],
-        tt: Time,
-        dt: Time,
-        stepFun: (S, Time, Time) => S
-    ): Ts[S] = {
-      val (t0, x0) = list.head
-      if (t0 >= tt) list
+    def go(list: Ts[S], i: Int): Ts[S] =
+      if (i >= n) list
       else {
-        val t1 = t0 + dt
-        val x1 = stepFun(x0, t0, dt)
-        go((t1, x1) :: list, tt, dt, stepFun)
+        val (t, x) = list.head
+        val t1 = t0 + (i + 1) * dt
+        go((t1, stepFun(x, t, t1 - t)) :: list, i + 1)
       }
-    }
-    go(List((t0, x0)), tt, dt, stepFun).reverse
+    go(List((t0, x0)), 0).reverse
   }
 
   /** Use a transition kernel to simulate states on an irregular time grid
@@ -71,6 +66,7 @@ object Sim {
     *   A time series of simulated states at the required times corresponding to
     *   a single realisation of the underlying stochastic process
     */
+  // TODO: (2.0) drop the unused State bound (here and on sample)
   def times[S: State](
       x0: S,
       t0: Time = 0.0,
@@ -78,24 +74,14 @@ object Sim {
       stepFun: (S, Time, Time) => S
   ): Ts[S] = {
     @tailrec
-    def go(
-        list: Ts[S],
-        timeList: List[Time],
-        stepFun: (S, Time, Time) => S
-    ): Ts[S] = {
-      val (t0, x0) = list.head
+    def go(acc: Ts[S], t: Time, x: S, timeList: List[Time]): Ts[S] =
       timeList match {
-        case Nil => list
-        case (t :: ts) => {
-          val t1 = timeList.head
-          val x1 = stepFun(x0, t0, t1 - t0)
-          go((t1, x1) :: list, timeList.tail, stepFun)
-        }
+        case Nil => acc.reverse
+        case t1 :: ts =>
+          val x1 = stepFun(x, t, t1 - t)
+          go((t1, x1) :: acc, t1, x1, ts)
       }
-    }
-    val t1 = timeList.head
-    val x1 = stepFun(x0, t0, t1 - t0)
-    go(List((t1, x1)), timeList.tail, stepFun).reverse
+    go(Nil, t0, x0, timeList)
   }
 
   /** Simulate multiple independent realisations from a transition kernel

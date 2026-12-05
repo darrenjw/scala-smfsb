@@ -71,8 +71,8 @@ to your `sbt` library dependencies. You might also need to add an explicit depen
 Just add something like:
 ```scala
 libraryDependencies += "com.github.darrenjw" %% "scala-smfsb" % "1.2-SNAPSHOT"
-resolvers += "Sonatype Snapshots" at
-    "https://oss.sonatype.org/content/repositories/snapshots/"
+resolvers += "Sonatype Central Snapshots" at
+    "https://central.sonatype.com/repository/maven-snapshots/"
 ```
 to your `sbt` build file.
 

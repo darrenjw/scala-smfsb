@@ -61,7 +61,7 @@ object SpnModels {
         DenseVector(
           xd(0) * p(0),
           xd(0) * xd(1) * p(1),
-          xd(0) * xd(0) * p(2),
+          xd(0) * xd(1) * p(2),
           xd(1) * p(3)
         )
       }

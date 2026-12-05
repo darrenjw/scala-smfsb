@@ -7,8 +7,6 @@ All functions and utilities relating to spatial simulation
 
 package smfsb
 
-import collection.GenSeq
-import scala.collection.parallel.immutable.ParSeq
 import scala.collection.parallel.CollectionConverters._
 import annotation.tailrec
 import breeze.linalg._
@@ -33,9 +31,9 @@ object Spatial {
     *   Threshold for terminating simulation early
     *
     * @return
-    *   A function with type signature `(x0: GenSeq[IntState], t0: Time, deltat:
-    *   Time) => GenSeq[IntState]` which will simulate the state of the system
-    *   at time `t0+deltat` given initial state `x0` and initial time `t0`
+    *   A function with type signature `(x0: Seq[IntState], t0: Time, deltat:
+    *   Time) => Seq[IntState]` which will simulate the state of the system at
+    *   time `t0+deltat` given initial state `x0` and initial time `t0`
     */
   def gillespie1d(
       n: Spn[IntState],
@@ -123,6 +121,7 @@ object Spatial {
   ): (PMatrix[IntState], Time, Time) => PMatrix[IntState] = {
     val Sto = (n.post - n.pre).t
     val u = Sto.rows // number of species
+    assert(d.length == u)
     (x0: PMatrix[IntState], t0, dt) => {
       @tailrec
       def go(x: PMatrix[IntState], t0: Time, dt: Time): PMatrix[IntState] = {
@@ -202,10 +201,9 @@ object Spatial {
     *   Time step of the simulation algorithm
     *
     * @return
-    *   A function with type signature `(x0: GenSeq[DoubleState], t0: Time,
-    *   deltat: Time) => GenSeq[DoubleState]` which will simulate the state of
-    *   the system at time `t0+deltat` given initial state `x0` and initial time
-    *   `t0`
+    *   A function with type signature `(x0: Seq[DoubleState], t0: Time, deltat:
+    *   Time) => Seq[DoubleState]` which will simulate the state of the system
+    *   at time `t0+deltat` given initial state `x0` and initial time `t0`
     */
   def cle1d(
       n: Spn[DoubleState],
@@ -215,7 +213,6 @@ object Spatial {
     val Sto = (n.post - n.pre).t map (_.toDouble)
     val u = Sto.rows // number of species
     val v = Sto.cols // number of reactions
-    val sdt = math.sqrt(dt)
     val sd = sqrt(d)
     assert(d.length == u)
     case class Xn(x: DoubleState, dwt: DoubleState)
@@ -223,8 +220,8 @@ object Spatial {
       xn.forward.extract.x + xn.back.extract.x + xn.extract.x * (-2.0)
     def rectify(x: DoubleState): DoubleState =
       x map (xi => if (xi > 0.0) xi else 0.0)
-    def diffuse(x: PVector[DoubleState]): PVector[DoubleState] = {
-      val gau = Gaussian(0.0, sdt)
+    def diffuse(x: PVector[DoubleState], dt: Time): PVector[DoubleState] = {
+      val gau = Gaussian(0.0, math.sqrt(dt))
       val xn = x map (xi => Xn(xi, DenseVector(gau.sample(u).toArray)))
       xn coflatMap (xc => {
         val nx = xc.extract.x + (laplacian(xc) *:* (d * dt)) + sd *:* ((sqrt(
@@ -236,23 +233,24 @@ object Spatial {
     }
     // returned function closure
     (x0: Seq[DoubleState], t0, deltat) => {
-      val nv = x0.length
       @tailrec
       def go(
           x: PVector[DoubleState],
           t0: Time,
           deltat: Time
       ): Seq[DoubleState] = {
-        if (deltat <= 0.0) x.vec.seq
+        if (deltat <= dt * 1.0e-8) x.vec.seq
         else {
-          val x2 = diffuse(x)
+          val adt = math.min(dt, deltat)
+          val x2 = diffuse(x, adt)
           val x3 = x2 map (xx => {
             val hr = n.h(xx, t0)
-            val dwt = DenseVector(Gaussian(0.0, sdt).sample(v).toArray)
-            val nx = xx + Sto * (hr * dt + sqrt(hr) *:* dwt)
+            val dwt =
+              DenseVector(Gaussian(0.0, math.sqrt(adt)).sample(v).toArray)
+            val nx = xx + Sto * (hr * adt + sqrt(hr) *:* dwt)
             rectify(nx)
           })
-          go(x3, t0 + dt, deltat - dt)
+          go(x3, t0 + adt, deltat - adt)
         }
       }
       go(PVector(0, x0.toVector.par), t0, deltat)
@@ -268,10 +266,9 @@ object Spatial {
     *   Time step of the simulation algorithm
     *
     * @return
-    *   A function with type signature `(x0: GenSeq[DoubleState], t0: Time,
-    *   deltat: Time) => GenSeq[DoubleState]` which will simulate the state of
-    *   the system at time `t0+deltat` given initial state `x0` and initial time
-    *   `t0`
+    *   A function with type signature `(x0: Seq[DoubleState], t0: Time, deltat:
+    *   Time) => Seq[DoubleState]` which will simulate the state of the system
+    *   at time `t0+deltat` given initial state `x0` and initial time `t0`
     */
   def euler1d(
       n: Spn[DoubleState],
@@ -280,13 +277,10 @@ object Spatial {
   ): (Seq[DoubleState], Time, Time) => Seq[DoubleState] = {
     val Sto = (n.post - n.pre).t map (_.toDouble)
     val u = Sto.rows // number of species
-    val v = Sto.cols // number of reactions
-    val sdt = math.sqrt(dt)
-    val sd = sqrt(d)
     assert(d.length == u)
     def laplacian(x: PVector[DoubleState]): DoubleState =
       x.forward.extract + x.back.extract + x.extract * (-2.0)
-    def diffuse(x: PVector[DoubleState]): PVector[DoubleState] = {
+    def diffuse(x: PVector[DoubleState], dt: Time): PVector[DoubleState] = {
       x coflatMap (xc => {
         val nx = xc.extract + (laplacian(xc) *:* (d * dt))
         abs(nx) // TODO: switch to rectification?
@@ -294,22 +288,22 @@ object Spatial {
     }
     // returned function closure
     (x0: Seq[DoubleState], t0, deltat) => {
-      val nv = x0.length
       @tailrec
       def go(
           x: PVector[DoubleState],
           t0: Time,
           deltat: Time
       ): Seq[DoubleState] = {
-        if (deltat <= 0.0) x.vec.seq
+        if (deltat <= dt * 1.0e-8) x.vec.seq
         else {
-          val x2 = diffuse(x)
+          val adt = math.min(dt, deltat)
+          val x2 = diffuse(x, adt)
           val x3 = x2 map (xx => {
             val hr = n.h(xx, t0)
-            val nx = xx + Sto * (hr * dt)
+            val nx = xx + Sto * (hr * adt)
             abs(nx)
           })
-          go(x3, t0 + dt, deltat - dt)
+          go(x3, t0 + adt, deltat - adt)
         }
       }
       go(PVector(0, x0.toVector.par), t0, deltat)
@@ -338,7 +332,6 @@ object Spatial {
     val Sto = (n.post - n.pre).t map (_.toDouble)
     val u = Sto.rows // number of species
     val v = Sto.cols // number of reactions
-    val sdt = math.sqrt(dt)
     val sd = sqrt(d)
     assert(d.length == u)
     case class Xn(x: DoubleState, dwt: DoubleState, dwts: DoubleState)
@@ -346,8 +339,8 @@ object Spatial {
       xn.left.extract.x + xn.right.extract.x + xn.up.extract.x + xn.down.extract.x + xn.extract.x * (-4.0)
     def rectify(x: DoubleState): DoubleState =
       x map (xi => if (xi > 0.0) xi else 0.0)
-    def diffuse(x: PMatrix[DoubleState]): PMatrix[DoubleState] = {
-      val gau = Gaussian(0.0, sdt)
+    def diffuse(x: PMatrix[DoubleState], dt: Time): PMatrix[DoubleState] = {
+      val gau = Gaussian(0.0, math.sqrt(dt))
       val xn = x map (xi =>
         Xn(
           xi,
@@ -373,16 +366,18 @@ object Spatial {
           t0: Time,
           deltat: Time
       ): PMatrix[DoubleState] = {
-        if (deltat <= 0.0) x
+        if (deltat <= dt * 1.0e-8) x
         else {
-          val x2 = diffuse(x)
+          val adt = math.min(dt, deltat)
+          val x2 = diffuse(x, adt)
           val x3 = x2 map (xx => {
             val hr = n.h(xx, t0)
-            val dwt = DenseVector(Gaussian(0.0, sdt).sample(v).toArray)
-            val nx = xx + Sto * (hr * dt + (sqrt(hr) *:* dwt))
+            val dwt =
+              DenseVector(Gaussian(0.0, math.sqrt(adt)).sample(v).toArray)
+            val nx = xx + Sto * (hr * adt + (sqrt(hr) *:* dwt))
             rectify(nx)
           })
-          go(x3, t0 + dt, deltat - dt)
+          go(x3, t0 + adt, deltat - adt)
         }
       }
       go(x0, t0, deltat)
@@ -410,15 +405,12 @@ object Spatial {
   ): (PMatrix[DoubleState], Time, Time) => PMatrix[DoubleState] = {
     val Sto = (n.post - n.pre).t map (_.toDouble)
     val u = Sto.rows // number of species
-    val v = Sto.cols // number of reactions
-    val sdt = math.sqrt(dt)
-    val sd = sqrt(d)
     assert(d.length == u)
     def laplacian(x: PMatrix[DoubleState]): DoubleState =
       x.left.extract + x.right.extract + x.up.extract + x.down.extract + x.extract * (-4.0)
     def rectify(x: DoubleState): DoubleState =
       x map (xi => if (xi > 0.0) xi else 0.0)
-    def diffuse(x: PMatrix[DoubleState]): PMatrix[DoubleState] = {
+    def diffuse(x: PMatrix[DoubleState], dt: Time): PMatrix[DoubleState] = {
       x coflatMap (xc => {
         val nx = xc.extract + (laplacian(xc) *:* (d * dt))
         rectify(nx)
@@ -432,15 +424,16 @@ object Spatial {
           t0: Time,
           deltat: Time
       ): PMatrix[DoubleState] = {
-        if (deltat <= 0.0) x
+        if (deltat <= dt * 1.0e-8) x
         else {
-          val x2 = diffuse(x)
+          val adt = math.min(dt, deltat)
+          val x2 = diffuse(x, adt)
           val x3 = x2 map (xx => {
             val hr = n.h(xx, t0)
-            val nx = xx + Sto * (hr * dt)
+            val nx = xx + Sto * (hr * adt)
             rectify(nx)
           })
-          go(x3, t0 + dt, deltat - dt)
+          go(x3, t0 + adt, deltat - adt)
         }
       }
       go(x0, t0, deltat)
