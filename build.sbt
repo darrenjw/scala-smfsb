@@ -23,6 +23,6 @@ libraryDependencies ++= Seq(
 
 scalaVersion := "3.3.9"
 
-crossScalaVersions := Seq("2.13.18", "3.3.9")
+crossScalaVersions := Seq("3.3.9", "2.13.18")
 
 // eof
