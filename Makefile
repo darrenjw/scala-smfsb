@@ -3,7 +3,7 @@
 SCALA_VERSION=3.3.9
 
 FORCE:
-	sbt test package
+	sbt "testFull; package"
 
 docs: FORCE
 	make api
@@ -11,13 +11,12 @@ docs: FORCE
 
 api:
 	sbt doc
-	cp -r target/scala-$(SCALA_VERSION)/api/* docs/
+	cp -r target/out/jvm/scala-$(SCALA_VERSION)/scala-smfsb/api/* docs/
 	git add docs/*
 
-# mdoc needs Java 11+ (flexmark), so run it with JDK 17
 .PHONY: mdoc
 mdoc:
-	JAVA_HOME=$$(cs java-home --jvm temurin:17) sbt mdoc
+	sbt mdoc
 	git add docs/*.md
 
 format:
@@ -26,7 +25,7 @@ format:
 # stage signed artifacts for all Scala versions and upload to the Central Portal
 # (release is then completed manually in the portal UI; use sonaRelease to publish automatically)
 release:
-	sbt clean +publishSigned sonaUpload
+	sbt "clean; +publishSigned; sonaUpload"
 
 todo:
 	grep "TODO:" src/main/scala/smfsb/*.scala
